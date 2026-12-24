@@ -1,0 +1,69 @@
+# Delphi / RAD Studio - standard .gitignore
+
+# Compiled / binary output
+*.dcu
+*.exe
+*.dll
+*.bpl
+*.dcp
+*.drc
+*.map
+*.rsm
+*.tds
+*.lib
+*.a
+*.obj
+*.o
+*.so
+*.apk
+*.ipa
+
+# Build output folders
+Win32/
+Win64/
+Android/
+Android64/
+iOSDevice32/
+iOSDevice64/
+OSX32/
+OSX64/
+Linux64/
+__history/
+__recovery/
+__astcache/
+__debug/
+
+# IDE / local settings
+*.dsk
+*.dproj.local
+*.groupproj.local
+*.identcache
+*.stat
+*.local
+*.mab
+*.tvsconfig
+*.vspscc
+*.vssscc
+*.scc
+*.cfg.local
+*.dof.local
+
+# Backup / temporary files
+*.~*
+*.bak
+*.tmp
+*.swp
+*~
+
+# Delphi compiled project artifacts
+*.dcpil
+*.dproj.tvsconfig
+*.dproj.ano
+*.dproj.2009
+*.groupproj.2009
+
+# Logs / crash dumps
+*.log
+*.dmp
+*.mdmp
+*.wpp

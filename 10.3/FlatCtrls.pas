@@ -202,8 +202,10 @@ type
     function GetMouseIn: Boolean;
     procedure SetState(const Value: TCheckBoxState);
     function GetChecked: Boolean;
+    procedure UpdateAutoBounds;
   protected
     procedure Toggle; virtual;
+    procedure Loaded; override;
     procedure DoEnter; override;
     procedure DoExit; override;
     procedure Click; override;
@@ -299,7 +301,9 @@ type
     procedure SetChecked(Value: Boolean);
     procedure SetTransparent(const Value: Boolean);
     function GetMouseIn: Boolean;    
+    procedure UpdateAutoBounds;
   protected
+    procedure Loaded; override;
     procedure DoEnter; override;
     procedure DoExit; override;
     procedure Click; override;
@@ -727,6 +731,8 @@ type
     fHintLabel: TLabel;
     procedure RedrawBorder(const Clip: HRGN);
     procedure NewAdjustHeight;
+    procedure UpdateTextRect;
+    procedure CreateWnd; override;
     procedure CMEnabledChanged(var Message: TMessage); message CM_ENABLEDCHANGED;
     procedure CMFontChanged(var Message: TMessage); message CM_FONTCHANGED;
     procedure CMMouseEnter(var Message: TMessage); message CM_MOUSEENTER;
@@ -4655,22 +4661,56 @@ var
   DC: HDC;
   SaveFont: HFONT;
   Metrics: TTextMetric;
+  MinHeight: Integer;
 begin
   DC := GetDC(0);
   SaveFont := SelectObject(DC, Font.Handle);
   GetTextMetrics(DC, Metrics);
   SelectObject(DC, SaveFont);
   ReleaseDC(0, DC);
-  Height := Metrics.tmHeight + 6;
+  MinHeight := Metrics.tmHeight + 6;
+  if Height < MinHeight then
+    Height := MinHeight;
+end;
+
+procedure TDefineEdit.UpdateTextRect;
+var
+  R: TRect;
+  DC: HDC;
+  SaveFont: HFONT;
+  Metrics: TTextMetric;
+  TextHeight: Integer;
+begin
+  if not HandleAllocated then Exit;
+  Windows.GetClientRect(Handle, R);
+  DC := GetDC(Handle);
+  try
+    SaveFont := SelectObject(DC, Font.Handle);
+    GetTextMetrics(DC, Metrics);
+    SelectObject(DC, SaveFont);
+  finally
+    ReleaseDC(Handle, DC);
+  end;
+  TextHeight := Metrics.tmHeight;
+  if (TextHeight > 0) and ((R.Bottom - R.Top) > TextHeight) then
+  begin
+    R.Top := ((R.Bottom - R.Top) - TextHeight) div 2;
+    R.Bottom := R.Top + TextHeight;
+  end;
+  SendMessage(Handle, EM_SETRECTNP, 0, LPARAM(@R));
+end;
+
+procedure TDefineEdit.CreateWnd;
+begin
+  inherited CreateWnd;
+  UpdateTextRect;
 end;
 
 procedure TDefineEdit.Loaded;
 begin
   inherited Loaded;
-  //if not(csDesigning in ComponentState) then
-  //begin
-     NewAdjustHeight;
-  //end;
+  NewAdjustHeight;
+  UpdateTextRect;
 end;
 
 procedure TDefineEdit.CMTextChanged(var Message: TMessage);
@@ -4702,6 +4742,8 @@ begin
   inherited;
   if not((csDesigning in ComponentState) and (csLoading in ComponentState)) then
     NewAdjustHeight;
+  UpdateTextRect;
+  Invalidate;
   if (not(csDesigning in ComponentState))and(assigned(fHintLabel)) then
     fHintLabel.Font.Assign(Font);
 end;
@@ -4741,6 +4783,7 @@ begin
   begin
     FAlignment := Value;
     RecreateWnd;
+    Invalidate;
   end;
 end;
 
@@ -4752,7 +4795,8 @@ end;
 procedure TDefineEdit.WMSize(var Message: TWMSize);
 begin
   inherited;
-  NewAdjustHeight;
+  UpdateTextRect;
+  Invalidate;
 end;
 
 { TDefineInteger }
@@ -10527,15 +10571,13 @@ end;
 procedure TDefineButton.WMMove(var Message: TWMMove);
 begin
   inherited;
-  if not (FTransparent = tmNone) then
-    Invalidate;
+  Invalidate;
 end;
 
 procedure TDefineButton.WMSize(var Message: TWMSize);
 begin
   inherited;
-  if not (FTransparent = tmNone) then
-    Invalidate;
+  Invalidate;
 end;
 
 procedure TDefineButton.CMMouseEnter(var Message: TMessage);
@@ -10738,29 +10780,9 @@ begin
 end;
 
 procedure TDefinePanel.WMWindowPosChanged(var Message: TWMWindowPosChanged);
-var
-  Rect: TRect;
 begin
-  if FullRepaint or(Caption <> '') then
-     Invalidate
-  else
-  begin
-    Rect.Right := Width;
-    Rect.Bottom := Height;
-    if Message.WindowPos^.cx <> Rect.Right then
-    begin
-       Rect.Top := 0;
-       Rect.Left := Rect.Right - 2;
-       InvalidateRect(Handle, @Rect, True);
-    end;
-    if Message.WindowPos^.cy <> Rect.Bottom then
-    begin
-       Rect.Left := 0;
-       Rect.Top := Rect.Bottom - 2;
-       InvalidateRect(Handle, @Rect, True);
-    end;
-  end;
   inherited;
+  Invalidate;
 end;
 
 procedure TDefinePanel.CMDockClient(var Message: TCMDockClient);
@@ -10930,22 +10952,22 @@ var
   DC: HDC;
   SaveFont: HFONT;
   Metrics: TTextMetric;
+  MinHeight: Integer;
 begin
   DC := GetDC(0);
   SaveFont := SelectObject(DC, Font.Handle);
   GetTextMetrics(DC, Metrics);
   SelectObject(DC, SaveFont);
   ReleaseDC(0, DC);
-  Height := Metrics.tmHeight + 6;
+  MinHeight := Metrics.tmHeight + 6;
+  if Height < MinHeight then
+    Height := MinHeight;
 end;
 
 procedure TDefineLabel.Loaded;
 begin
   inherited Loaded;
-  //if not(csDesigning in ComponentState) then
-  //begin
-     NewAdjustHeight;
-  //end;
+  NewAdjustHeight;
 end;
 
 constructor TDefineLabel.Create(AOwner: TComponent);
@@ -10962,12 +10984,13 @@ begin
   inherited;
   if not((csDesigning in ComponentState) and (csLoading in ComponentState)) then
     NewAdjustHeight;
+  Invalidate;
 end;
 
 procedure TDefineLabel.WMSize(var Message: TWMSize);
 begin
   inherited;
-  NewAdjustHeight;
+  Invalidate;
 end;
 
 destructor TDefineLabel.Destroy;
@@ -11010,7 +11033,37 @@ end;
 
 procedure TDefineCheckBox.SetLayout(Value: TLayoutPosition);
 begin
-  FLayout := Value;
+  if FLayout <> Value then
+  begin
+    FLayout := Value;
+    if not (csLoading in ComponentState) then
+      UpdateAutoBounds;
+    Invalidate;
+  end;
+end;
+
+procedure TDefineCheckBox.UpdateAutoBounds;
+var
+  Bmp: TBitmap;
+  MinHeight: Integer;
+begin
+  Bmp := TBitmap.Create;
+  try
+    Bmp.Canvas.Font.Assign(Font);
+    if FLayout = lpLeft then
+      Width := Bmp.Canvas.TextWidth(DelCapLink(Caption)) + Bmp.Canvas.TextHeight('H') + 5;
+    MinHeight := Bmp.Canvas.TextHeight('H') + 2;
+  finally
+    Bmp.Free;
+  end;
+  if Height < MinHeight then
+    Height := MinHeight;
+end;
+
+procedure TDefineCheckBox.Loaded;
+begin
+  inherited Loaded;
+  UpdateAutoBounds;
   Invalidate;
 end;
 
@@ -11065,6 +11118,8 @@ end;
 procedure TDefineCheckBox.CMTextChanged(var Message: TWmNoParams);
 begin
   inherited;
+  if not (csLoading in ComponentState) then
+    UpdateAutoBounds;
   Invalidate;
 end;
 
@@ -11150,15 +11205,13 @@ end;
 procedure TDefineCheckBox.WMMove(var Message: TWMMove);
 begin
   inherited;
-  if FTransparent then
-     Invalidate;
+  Invalidate;
 end;
 
 procedure TDefineCheckBox.WMSize(var Message: TWMSize);
 begin
   inherited;
-  if FTransparent then
-     Invalidate;
+  Invalidate;
 end;
 
 procedure TDefineCheckBox.CMMouseEnter(var Message: TMessage);
@@ -11184,6 +11237,8 @@ end;
 procedure TDefineCheckBox.CMFontChanged(var Message: TMessage);
 begin
  inherited;
+ if not (csLoading in ComponentState) then
+   UpdateAutoBounds;
  Invalidate;
 end;
 
@@ -11216,15 +11271,11 @@ procedure TDefineCheckBox.Paint;
 var
   TextBounds, CheckRect: TRect;
   Format: UINT;
-  TextAs:Integer;
 begin
   with Canvas do
   begin
     Lock;
     Font.Assign(self.Font);
-    if Layout = lpLeft then
-       Width := TextWidth(DelCapLink(Caption))+TextHeight('H')+5;
-    Height := TextHeight('H')+2;
     if FTransparent then
        DrawParentImage(Self, Canvas)
     else
@@ -11269,19 +11320,15 @@ begin
     FrameRect(CheckRect);
     //draw text
     Brush.Style := bsClear;
-    Format      := DT_WORDBREAK;
-    with ClientRect do
-    begin
-     TextAs:=(RectHeight(ClientRect)+ CheckRect.top - TextHeight('W')) div 2;
-     case FLayout of
-      lpLeft: begin
-          TextBounds := Rect(Left + WidthOf(CheckRect)+2, Top + TextAs, Right + WidthOf(CheckRect), Bottom - TextAs);
-          Format     := Format or DT_LEFT;
-      end;
-      lpRight: begin
-          TextBounds := Rect(Left + 1,  Top + TextAs, Right - WidthOf(CheckRect)-2, Bottom - TextAs);
-          Format     := Format or DT_RIGHT;
-      end;
+    TextBounds := ClientRect;
+    case FLayout of
+     lpLeft: begin
+         TextBounds.Left := TextBounds.Left + WidthOf(CheckRect) + 2;
+         Format         := DT_SINGLELINE or DT_VCENTER or DT_LEFT;
+     end;
+     lpRight: begin
+         TextBounds.Right := TextBounds.Right - WidthOf(CheckRect) - 2;
+         Format          := DT_SINGLELINE or DT_VCENTER or DT_RIGHT;
      end;
     end;
     if Enabled and Focused then begin
@@ -11501,13 +11548,13 @@ end;
 procedure TDefineGroupBox.WMMove(var Message: TWMMove);
 begin
   inherited;
-  if FTransparent then Invalidate;
+  Invalidate;
 end;
 
 procedure TDefineGroupBox.WMSize(var Message: TWMSize);
 begin
   inherited;
-  if FTransparent then  Invalidate;
+  Invalidate;
 end;
 
 procedure TDefineGroupBox.SetAlignment(const Value: TAlignmentText);
@@ -13329,9 +13376,35 @@ begin
  if FLayout <> Value then
  begin
     FLayout := Value;
-    //AdjustBounds;
+    if not (csLoading in ComponentState) then
+      UpdateAutoBounds;
     Invalidate;
  end;
+end;
+
+procedure TDefineRadioButton.UpdateAutoBounds;
+var
+  Bmp: TBitmap;
+  MinHeight: Integer;
+begin
+  Bmp := TBitmap.Create;
+  try
+    Bmp.Canvas.Font.Assign(Font);
+    if FLayout = lpLeft then
+      Width := Bmp.Canvas.TextWidth(DelCapLink(Caption)) + Bmp.Canvas.TextHeight('H') + 5;
+    MinHeight := Bmp.Canvas.TextHeight('H') + 2;
+  finally
+    Bmp.Free;
+  end;
+  if Height < MinHeight then
+    Height := MinHeight;
+end;
+
+procedure TDefineRadioButton.Loaded;
+begin
+  inherited Loaded;
+  UpdateAutoBounds;
+  Invalidate;
 end;
 
 procedure TDefineRadioButton.SetChecked(Value: Boolean);
@@ -13419,6 +13492,8 @@ end;
 procedure TDefineRadioButton.CMTextChanged(var Message: TWmNoParams);
 begin
   inherited;
+  if not (csLoading in ComponentState) then
+    UpdateAutoBounds;
   Invalidate;
 end;
 
@@ -13528,15 +13603,11 @@ procedure TDefineRadioButton.Paint;
 var
   TextBounds, RadioRect, SelectRect: TRect;
   Format: UINT;
-  TextAs:Integer;
 begin
   with Canvas do
   begin
     Lock;
     Font.Assign(self.Font);
-    if Layout = lpLeft then
-       Width := TextWidth(DelCapLink(Caption))+TextHeight('H')+5;
-    Height := TextHeight('H')+2;
     if FTransparent then
        DrawParentImage(Self, Canvas)
     else
@@ -13587,20 +13658,16 @@ begin
      DrawEllipse(Handle, SelectRect);
     end;
     //draw text
-    Format := DT_WORDBREAK;
     Brush.Style := bsClear;
-    with ClientRect do
-    begin
-     TextAs:=(RectHeight(ClientRect) - TextHeight('H')) div 2;
-     case FLayout of
-      lpLeft: begin
-       TextBounds := Rect(Left + WidthOf(RadioRect)+2, Top + TextAs, Right + WidthOf(RadioRect), Bottom - TextAs);
-       Format     := Format or DT_LEFT;
-      end;
-      lpRight: begin
-       TextBounds := Rect(Left + 1, Top + TextAs, Right - WidthOf(RadioRect)-2, Bottom - TextAs);
-       Format     := Format or DT_RIGHT;
-      end;
+    TextBounds := ClientRect;
+    case FLayout of
+     lpLeft: begin
+      TextBounds.Left := TextBounds.Left + WidthOf(RadioRect) + 2;
+      Format         := DT_SINGLELINE or DT_VCENTER or DT_LEFT;
+     end;
+     lpRight: begin
+      TextBounds.Right := TextBounds.Right - WidthOf(RadioRect) - 2;
+      Format          := DT_SINGLELINE or DT_VCENTER or DT_RIGHT;
      end;
     end;
     if not Enabled then
@@ -13663,6 +13730,8 @@ end;
 procedure TDefineRadioButton.CMFontChanged(var Message: TMessage);
 begin
  inherited;
+ if not (csLoading in ComponentState) then
+   UpdateAutoBounds;
  invalidate;
 end;
 

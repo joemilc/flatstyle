@@ -1935,9 +1935,39 @@ end;
 procedure SetEditRect(Handle:HWnd; ClientWidth,ClientHeight,Width:Integer);
 var
   Loc: TRect;
+  DC: HDC;
+  FontHandle, SaveFont: HFONT;
+  Metrics: TTextMetric;
+  TextHeight, TopOffset: Integer;
 begin
-  SendMessage(Handle, EM_GETRECT, 0, LongInt(@Loc));
   Loc := Rect(0, 0, ClientWidth - Width - 3, ClientHeight);
+  TextHeight := 0;
+  if Handle <> 0 then
+  begin
+    DC := GetDC(Handle);
+    if DC <> 0 then
+    begin
+      try
+        FontHandle := SendMessage(Handle, WM_GETFONT, 0, 0);
+        if FontHandle <> 0 then
+          SaveFont := SelectObject(DC, FontHandle)
+        else
+          SaveFont := 0;
+        if GetTextMetrics(DC, Metrics) then
+          TextHeight := Metrics.tmHeight;
+        if SaveFont <> 0 then
+          SelectObject(DC, SaveFont);
+      finally
+        ReleaseDC(Handle, DC);
+      end;
+    end;
+  end;
+  if (TextHeight > 0) and (ClientHeight > TextHeight) then
+  begin
+    TopOffset := (ClientHeight - TextHeight) div 2;
+    Loc.Top := TopOffset;
+    Loc.Bottom := TopOffset + TextHeight;
+  end;
   SendMessage(Handle, EM_SETRECTNP, 0, LongInt(@Loc));
   SendMessage(Handle, EM_GETRECT, 0, LongInt(@Loc));
 end;
@@ -2617,7 +2647,7 @@ begin
     Inc(GlyphPos.X, Client.Left + Offset.X);
     Inc(GlyphPos.Y, Client.Top + Offset.Y);
 
-  OffsetRect(TextBounds, TextPos.X + Client.Left + Offset.X, TextPos.Y + Client.Top + Offset.X);
+  OffsetRect(TextBounds, TextPos.X + Client.Left + Offset.X, TextPos.Y + Client.Top + Offset.Y);
 end;
 
 function Min(const A, B: Integer): Integer;
