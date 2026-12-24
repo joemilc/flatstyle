@@ -1,0 +1,36 @@
+﻿<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <PropertyGroup>
+        <ProjectGuid>{A6B35D73-8BB7-42F2-B3F1-526F3C4571D2}</ProjectGuid>
+    </PropertyGroup>
+    <ItemGroup>
+        <Projects Include="FlatStyle.dproj">
+            <Dependencies/>
+        </Projects>
+    </ItemGroup>
+    <ProjectExtensions>
+        <Borland.Personality>Default.Personality.12</Borland.Personality>
+        <Borland.ProjectType/>
+        <BorlandProject>
+            <Default.Personality/>
+        </BorlandProject>
+    </ProjectExtensions>
+    <Target Name="FlatStyle">
+        <MSBuild Projects="FlatStyle.dproj"/>
+    </Target>
+    <Target Name="FlatStyle:Clean">
+        <MSBuild Projects="FlatStyle.dproj" Targets="Clean"/>
+    </Target>
+    <Target Name="FlatStyle:Make">
+        <MSBuild Projects="FlatStyle.dproj" Targets="Make"/>
+    </Target>
+    <Target Name="Build">
+        <CallTarget Targets="FlatStyle"/>
+    </Target>
+    <Target Name="Clean">
+        <CallTarget Targets="FlatStyle:Clean"/>
+    </Target>
+    <Target Name="Make">
+        <CallTarget Targets="FlatStyle:Make"/>
+    </Target>
+    <Import Project="$(BDS)\Bin\CodeGear.Group.Targets" Condition="Exists('$(BDS)\Bin\CodeGear.Group.Targets')"/>
+</Project>

@@ -1,0 +1,40 @@
+object Form40: TForm40
+  Left = 0
+  Top = 0
+  Caption = 'Form40'
+  ClientHeight = 441
+  ClientWidth = 624
+  Color = clBtnFace
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -12
+  Font.Name = 'Segoe UI'
+  Font.Style = []
+  PixelsPerInch = 96
+  TextHeight = 15
+  object FlatEdit1: TFlatEdit
+    Left = 72
+    Top = 112
+    Width = 121
+    Height = 19
+    Version = '4.56.0.0'
+    ColorFlat = clBtnFace
+    ParentColor = True
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -11
+    Font.Name = 'Tahoma'
+    Font.Style = []
+    ParentFont = False
+    TabOrder = 0
+    Ticket.Width = 45
+    Ticket.Height = 11
+    Ticket.Caption = 'FlatEdit1'
+    Ticket.Font.Charset = DEFAULT_CHARSET
+    Ticket.Font.Color = clWindowText
+    Ticket.Font.Height = -9
+    Ticket.Font.Name = 'Tahoma'
+    Ticket.Font.Style = [fsBold]
+    Ticket.ParentFont = False
+  end
+end
